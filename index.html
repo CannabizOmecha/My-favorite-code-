@@ -59,7 +59,9 @@ body.touch.playing #tUse{display:none}body.touch.playing #tUse.show{display:bloc
 .tcol .sub{font:400 clamp(20px,2.6vw,28px)/1.1 "IM Fell English SC",Georgia,serif;color:var(--ember2);margin:6px 0 22px}
 .tcol p{color:var(--mute);margin:0 0 22px;max-width:36ch}
 .tcol .btns{display:grid;gap:10px;max-width:280px}
+.tcol .btns[hidden]{display:none}
 #continue small{display:block;font-weight:500;font-size:13px;opacity:.8;margin-top:1px}
+.boot{color:var(--ember2);margin:0 0 22px;animation:bootp 1.4s ease-in-out infinite}.boot[hidden]{display:none}@keyframes bootp{50%{opacity:.45}}
 .tcol small{display:block;margin-top:18px;color:rgba(185,169,156,.7);font-size:13px}
 .tcol #offline{color:var(--ember2);margin-top:10px;font-size:14px}.tcol #offline:empty{display:none}
 button{touch-action:manipulation;font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer;text-align:center}
@@ -147,7 +149,7 @@ input[type=range]{accent-color:var(--ember);width:100%;min-height:28px}
 @media (max-width:760px){.cards,.cards.c3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:600px),(max-height:480px){.box h2{font-size:23px;margin:12px 16px 4px}.body{padding:4px 14px 14px}.row.end{padding:8px 14px 12px}.sub{padding:8px 14px 2px}.card{min-height:0}#title{background:linear-gradient(90deg,rgba(14,9,12,.9),rgba(14,9,12,.55))}.tcol p{display:none}}
 @media (max-height:480px){.tcol h1{font-size:56px}.tcol .sub{margin-bottom:12px}.tcol .btns{grid-template-columns:1fr 1fr;max-width:420px}.dlg .say{max-height:30vh;font-size:16px}.opts{grid-template-columns:1fr 1fr}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -170,12 +172,13 @@ input[type=range]{accent-color:var(--ember);width:100%;min-height:28px}
     <h1>Embervale</h1>
     <div class="sub">The Sundered Crown</div>
     <p>A first-person fantasy journey through an open valley of towns, barrows and burning peaks. Skills grow as you use them.</p>
-    <div class="btns">
+    <p id="boot" class="boot" role="status">Lighting the lanterns…</p>
+    <div class="btns" id="btns" hidden>
       <button id="continue" class="primary" data-act="continue" hidden>Continue</button>
       <button id="newBtn" data-act="newGame">New journey</button>
       <button class="ghost" data-act="titleHelp">Controls</button>
     </div>
-    <small>An original game. Every texture, creature and sound is generated in code. Version 2.</small>
+    <small>An original game. Every texture, creature and sound is generated in code. Version 2.2.</small>
     <small id="offline"></small>
   </div>
 </div>
@@ -1671,7 +1674,7 @@ function project(x, y, z) {
 // ---------- game state ----------
 const SAVE_KEY = 'embervale.save.v1';
 let G = null;
-const SETTINGS = { music: true, sfx: true, sens: 1, invert: false, quality: 'auto', aim: true, shake: true, minimap: true, tips: true, tipsSeen: {} };
+const SETTINGS = { music: true, sfx: true, sens: 1, invert: false, quality: 'auto', aim: true, shake: true, minimap: true, tips: true, resume: true, tipsSeen: {} };
 function freshState() {
   return { mode: 'title', map: null, maps: {}, p: null, time: 18.4, day: 1, clock: 0, env: {}, projs: [], quests: {}, flags: {}, locs: {}, cont: {}, kills: {},
     toasts: [], banner: null, tracked: 'main', flow: null, flowQ: null, flowT: 0, respawnT: 0, hurtT: 0, lastHit: null, rumor: 0, lvlQueue: 0, ret: null, focus: null, discT: 0,
@@ -1940,7 +1943,7 @@ function chestLoot(pr) {
 }
 function bestRank(items) { let b = 0; for (const s of items) if (s.id !== 'gold') b = Math.max(b, RARITY[IT(s.id).r].rank); return b; }
 function featuredItem() {
-  if (!G.featured || G.featuredDay !== G.day) { G.featured = rollGear(tierOf(), { boost: Math.random() < 0.6 }); G.featuredDay = G.day; }
+  if (!G.featured || G.featuredDay !== G.day) { const pity = G.pity; G.featured = rollGear(tierOf(), { boost: true }); G.pity = pity; G.featuredDay = G.day; }
   return G.featured;
 }
 // ---------- forge tempering ----------
@@ -3566,6 +3569,7 @@ const UI = {
   // ----- title & creation -----
   title() {
     G.mode = 'title'; $('title').hidden = false; $('create').hidden = true; $('panel').hidden = true; this.kind = null;
+    $('btns').hidden = false; const bl = $('boot'); if (bl) bl.hidden = true;
     const hs = hasSave(), cb = $('continue'), sum = hs ? saveSummary() : '';
     cb.hidden = !hs; cb.innerHTML = 'Continue' + (sum ? `<small>${esc(sum)}</small>` : ''); $('newBtn').classList.toggle('primary', !hs);
   },
@@ -3685,6 +3689,7 @@ const UI = {
   systemHTML() {
     const ql = { auto: 'Auto', high: 'Sharp', battery: 'Battery saver' }[SETTINGS.quality] || 'Auto', on = k => SETTINGS[k] ? 'on' : 'off';
     return `<div class="list sys">
+      <button class="primary" data-act="close" data-focus>Resume</button>
       <button data-act="waitm">Wait / rest…</button>
       <button data-act="save">Save game</button><button data-act="load" ${hasSave() ? '' : 'disabled'}>Load last save</button>
       <button data-act="cycle" data-k="diff">Challenge: ${DIFF[G.diff].n}</button><button data-act="cycle" data-k="quality">Picture: ${ql}</button>
@@ -3692,9 +3697,10 @@ const UI = {
       <button data-act="toggle" data-k="minimap">Minimap: ${on('minimap')}</button><button data-act="toggle" data-k="tips">Tips: ${on('tips')}</button>
       <button data-act="toggle" data-k="music">Music: ${on('music')}</button><button data-act="toggle" data-k="sfx">Sound effects: ${on('sfx')}</button>
       <button data-act="toggle" data-k="invert">Invert look: ${on('invert')}</button><button data-act="resetTips">Show all tips again</button>
+      <button data-act="toggle" data-k="resume">Phone: open straight into my game: ${on('resume')}</button>
       <label class="slider">Look sensitivity <input id="sens" type="range" min="0.4" max="2.2" step="0.1" value="${SETTINGS.sens}"></label>
       <button data-act="help">Controls</button><button class="ghost" data-act="quit">Quit to title</button></div>
-      <p class="hint">${esc(DIFF[G.diff].d)} Picture “Auto” lowers resolution when the frame rate drops; “Battery saver” runs at half rate. The game autosaves when you change areas, rest or travel. Saves live in this browser only.</p>`;
+      <p class="hint">${esc(DIFF[G.diff].d)} Picture “Auto” lowers resolution when the frame rate drops; “Battery saver” runs at half rate. The game autosaves when you change areas, rest or travel. Saves live in this browser only. Embervale 2.2.</p>`;
   },
   help() {
     this.modal('Controls', `<div class="help"><div><h3>Keyboard &amp; mouse</h3><p><b>WASD</b> move · <b>mouse</b> look (click to capture) · <b>Shift</b> sprint<br><b>Click</b> strike, three in rhythm for a finisher · <b>hold</b> for a heavy blow or a full bow draw<br><b>Space</b> dodge · <b>Right click / F</b> cast · <b>X</b> strike without a mouse<br><b>E</b> use / talk · <b>C</b> sneak · <b>Q</b> blade ⇄ bow · <b>Z</b> next spell · <b>H</b> quick heal<br><b>T</b> wait · <b>Tab</b> items · <b>J</b> journal · <b>M</b> map · <b>K</b> skills · <b>Esc</b> system</p></div>
@@ -4086,15 +4092,21 @@ function frame(t) {
     fpsA += dt; fpsN++; if (fpsA >= 1) { STATS.fps = fpsN / fpsA; fpsA = 0; fpsN = 0; readInsets(); }
   } catch (e) { showErr(e); }
 }
-function boot() {
+// The title paints before any heavy work, so a tap on the icon shows the game at once
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+async function boot() {
   try {
+    await nextPaint();
     buildTextures(); WT.forEach(w => { if (w) w.texO = w.tex.map(n => T[n]); }); GT.forEach(g => { g.texO = FT[g.t]; }); buildSprites(); buildSprites2();
     R.cv = $('view'); R.ctx = R.cv.getContext('2d'); HUD.cv = $('hud'); HUD.c = HUD.cv.getContext('2d');
     UI.init();
     resizeAll(); addEventListener('resize', resizeAll); addEventListener('orientationchange', () => setTimeout(resizeAll, 350));
     G = freshState(); G.p = newPlayer('', 'highborn', 'lantern'); setTitleCam();
-    INPUT.init(); UI.title();
-    window.__ev = { get G() { return G; }, STATS, UI, INPUT, SETTINGS, Q, R, HUD, AU, DUN, LOCS, ITEMS, DEEDS, PAGES, RARITY, DLG,
+    INPUT.init();
+    // On a phone with a saved game, one tap on the icon goes straight back into it
+    if (INPUT.touchUI && SETTINGS.resume && hasSave() && loadGame()) { $('title').hidden = true; toast('Welcome back, ' + G.p.name); }
+    else UI.title();
+    window.__ev = { get G() { return G; }, STATS, UI, INPUT, SETTINGS, Q, R, HUD, AU, DUN, LOCS, ITEMS, DEEDS, PAGES, RARITY, DLG, toast,
       enterMap, makeEnemy, getMap, saveGame, loadGame, startNewGame, setQ, invAdd, invRemove, skillUse, losClear, hurtPlayer, fastTravel, qs, invCount, questCheck,
       damageEnemy, killEnemy, useItem, IT, composeId, rollGear, chestLoot, temperCost, canTemper, doTemper, ensureBounties, claimBounty, riseAgain, doDodge, startSwing,
       releaseAttack, stat, readPage, spawnAlly, allyOf, featuredItem, findFocus, prj, project, tileCol, resizeAll, updateGame, activate };
@@ -4113,14 +4125,27 @@ boot();
   var standalone = window.navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
   var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  var BUILD = '2.2'; window.EMBERVALE_BUILD = BUILD;
   function ready() { say(standalone ? 'Ready to play offline.' : ios ? 'Saved for offline play. To install it, tap Share, then Add to Home Screen.' : 'Saved for offline play. Install it from your browser menu to keep it.'); }
   var hadController = !!navigator.serviceWorker.controller;
   if (hadController) ready(); else say('Saving for offline play…');
-  navigator.serviceWorker.addEventListener('controllerchange', function () {
-    if (!hadController) return;
-    try { if (window.__ev && __ev.G && __ev.G.mode === 'title') { location.reload(); return; } } catch (e) { /* keep playing */ }
+  // A newer version announces itself once it is downloaded: switch now if nothing would be lost, otherwise at the next launch
+  navigator.serviceWorker.addEventListener('message', function (ev) {
+    var d = ev.data; if (!d || d.t !== 'embervale-build') return;
+    if (ev.ports && ev.ports[0]) ev.ports[0].postMessage('ok');
+    if (d.build === BUILD) return;
+    try {
+      var G = window.__ev && __ev.G, playing = G && (G.mode === 'play' || G.mode === 'ui');
+      if (!G || G.mode === 'title' || G.mode === 'create' || (playing && G.playT < 30)) { if (playing) __ev.saveGame(true); location.reload(); return; }
+      if (window.__ev && __ev.toast) __ev.toast('An update is ready: it loads next time you open Embervale', 1);
+    } catch (e) { /* keep playing */ }
     say('An update is ready. It loads the next time you open the game.');
   });
+  if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();
+  // Ask for updates again once the game is up and whenever you come back to it (a check during launch can be dropped)
+  function check() { navigator.serviceWorker.getRegistration().then(function (r) { if (r && navigator.onLine) r.update().catch(function () { }); }).catch(function () { }); }
+  setTimeout(check, 2500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
   navigator.serviceWorker.register('sw.js').then(function (reg) {
     if (hadController && navigator.onLine && reg.update) reg.update().catch(function () { });
     return navigator.serviceWorker.ready;
