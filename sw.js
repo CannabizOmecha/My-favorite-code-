@@ -1,5 +1,5 @@
 /* Embervale offline cache: serves the game from the phone, refreshes it in the background when online. */
-const CACHE = 'embervale-v1';
+const CACHE = 'embervale-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/favicon-32.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
