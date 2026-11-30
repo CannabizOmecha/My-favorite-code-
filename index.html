@@ -1776,6 +1776,8 @@ function useItem(id) {
 function quickHeal() {
   const p = G.p, opts = ['potion_hp', 'potion_hp2', 'venison', 'bread'].filter(i => invCount(i) > 0);
   if (!opts.length) { toast('No healing draughts or food'); sfx('fail'); return; }
+  // smallest heal that covers the wound; if none does, the strongest one you carry
+  opts.sort((a, b) => ITEMS[a].hp - ITEMS[b].hp);
   const miss = p.mhp - p.hp, best = opts.find(i => ITEMS[i].hp >= miss) || opts[opts.length - 1];
   useItem(best);
 }
@@ -4059,11 +4061,11 @@ function adaptQuality(dt, ms) {
   if (SETTINGS.quality !== 'auto' || G.mode !== 'play') { Q.t = 0; return; }
   Q.ema += (ms - Q.ema) * 0.05; Q.dt = Q.dt ? Q.dt + (dt - Q.dt) * 0.05 : dt; Q.t += dt;
   if (Q.t < 1.5) return;
-  if (Q.floor && (Q.floorT = (Q.floorT || 0) + Q.t) > 15) { Q.floor = 0; Q.floorT = 0; Q.lastDt = 0; } // re-test the floor now and then
+  if (Q.floor && (Q.floorT = (Q.floorT || 0) + Q.t) > 45) { Q.floor = 0; Q.floorT = 0; Q.lastDt = 0; } // re-test the floor now and then
   // dropped frames with real work on the CPU: shed pixels; if the last step did not help, the limit is elsewhere (e.g. a 30 fps power cap), so stop there
   const slow = Q.ema > 11 || (Q.dt > 0.0215 && Q.ema > 5);
   if (slow && Q.scale > 0.56 && Q.scale > (Q.floor || 0) + 0.01) {
-    if (Q.lastDt && Q.dt > Q.lastDt * 0.97 && Q.ema < 11) { Q.floor = Q.scale; Q.floorT = 0; Q.t = 0; return; }
+    if (Q.lastDt && Q.dt > Q.lastDt * 0.97 && Q.ema < 11) { Q.scale = Math.min(1.2, Q.scale / 0.88); Q.floor = Q.scale; Q.floorT = 0; Q.lastDt = 0; Q.t = 0; resizeView(); STATS.resizes++; return; } // that step did not help: undo it and hold
     Q.lastDt = Q.dt; Q.scale = Math.max(0.55, Q.scale * 0.88); Q.t = 0; resizeView(); STATS.resizes++;
   } else if (!slow) {
     Q.lastDt = 0;
